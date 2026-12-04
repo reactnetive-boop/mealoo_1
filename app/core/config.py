@@ -88,7 +88,7 @@ ADMIN_2FA_REQUIRED = _bool("ADMIN_2FA_REQUIRED", False)
 BUSINESS_TIMEZONE = os.getenv("BUSINESS_TIMEZONE", "Asia/Kolkata")
 
 # ── OTP ──────────────────────────────────────────────────
-OTP_TTL_MINUTES = _int("OTP_TTL_MINUTES", 10)
+OTP_TTL_MINUTES = _int("OTP_TTL_MINUTES", 15)  # the SMS text promises 15 minutes
 OTP_MAX_ATTEMPTS = _int("OTP_MAX_ATTEMPTS", 5)
 OTP_RESEND_COOLDOWN_SECONDS = _int("OTP_RESEND_COOLDOWN_SECONDS", 30)
 OTP_MAX_PER_HOUR = _int("OTP_MAX_PER_HOUR", 5)
@@ -102,13 +102,23 @@ OTP_ECHO_IN_RESPONSE = _bool("OTP_ECHO_IN_RESPONSE", not IS_PRODUCTION) and not 
 PUSH_PROVIDER = (os.getenv("PUSH_PROVIDER") or ("none" if APP_ENV == "test" else "expo")).strip().lower()
 EXPO_ACCESS_TOKEN = os.getenv("EXPO_ACCESS_TOKEN") or None
 
-# SMS gateway for OTPs: console (development), msg91, twilio or none
+# SMS gateway for OTPs: console (development), msg91, twilio, sms4power or none
 SMS_PROVIDER = (os.getenv("SMS_PROVIDER") or ("none" if IS_PRODUCTION else "console")).strip().lower()
 MSG91_AUTH_KEY = os.getenv("MSG91_AUTH_KEY") or None
 MSG91_TEMPLATE_ID = os.getenv("MSG91_TEMPLATE_ID") or None
 TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID") or None
 TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN") or None
 TWILIO_FROM = os.getenv("TWILIO_FROM") or None
+SMS4POWER_BASE_URL = os.getenv("SMS4POWER_BASE_URL") or "https://net.sms4power.com"
+SMS4POWER_USER = os.getenv("SMS4POWER_USER") or None
+SMS4POWER_AUTHKEY = os.getenv("SMS4POWER_AUTHKEY") or None
+SMS4POWER_SENDER = os.getenv("SMS4POWER_SENDER") or None          # DLT header, e.g. 6 letters
+SMS4POWER_ENTITY_ID = os.getenv("SMS4POWER_ENTITY_ID") or None    # DLT PE ID
+SMS4POWER_TEMPLATE_ID = os.getenv("SMS4POWER_TEMPLATE_ID") or None  # DLT template ID of the OTP text
+# The OTP text exactly as approved on DLT ({#var#} = the code); any difference and the operator rejects it.
+SMS4POWER_OTP_TEMPLATE = os.getenv("SMS4POWER_OTP_TEMPLATE") or (
+    "Your Orleeno login OTP is {#var#}. Valid for 15 minutes. Do not share it with anyone.\n- Asteroid"
+)
 
 # ── Login brute-force protection ─────────────────────────
 # Wrong passwords are counted per (account, client IP): after
@@ -237,10 +247,12 @@ def validate_settings() -> None:
     elif STORAGE_BACKEND == "s3" and not S3_BUCKET:
         problems.append("S3_BUCKET is required when STORAGE_BACKEND=s3")
 
-    if SMS_PROVIDER not in ("console", "msg91", "twilio", "none"):
-        problems.append("SMS_PROVIDER must be console, msg91, twilio or none")
+    if SMS_PROVIDER not in ("console", "msg91", "twilio", "sms4power", "none"):
+        problems.append("SMS_PROVIDER must be console, msg91, twilio, sms4power or none")
     elif SMS_PROVIDER == "console" and IS_PRODUCTION:
-        problems.append("SMS_PROVIDER=console only logs OTPs; use msg91 or twilio in production")
+        problems.append("SMS_PROVIDER=console only logs OTPs; use sms4power, msg91 or twilio in production")
+    elif SMS_PROVIDER == "sms4power" and not (SMS4POWER_USER and SMS4POWER_AUTHKEY and SMS4POWER_SENDER):
+        problems.append("SMS_PROVIDER=sms4power needs SMS4POWER_USER, SMS4POWER_AUTHKEY and SMS4POWER_SENDER")
     elif SMS_PROVIDER == "msg91" and not (MSG91_AUTH_KEY and MSG91_TEMPLATE_ID):
         problems.append("SMS_PROVIDER=msg91 needs MSG91_AUTH_KEY and MSG91_TEMPLATE_ID")
     elif SMS_PROVIDER == "twilio" and not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM):

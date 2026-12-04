@@ -8,6 +8,9 @@ SMS_PROVIDER picks the gateway:
                MSG91_TEMPLATE_ID.
   * twilio   - Twilio Messages API: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN,
                TWILIO_FROM.
+  * sms4power - net.sms4power.com push API with the DLT-approved Orleeno OTP
+               template: SMS4POWER_USER, SMS4POWER_AUTHKEY, SMS4POWER_SENDER,
+               SMS4POWER_ENTITY_ID, SMS4POWER_TEMPLATE_ID.
   * none     - nothing is sent (production without a gateway: registration
                and password reset cannot complete, see validate_settings).
 
@@ -23,6 +26,13 @@ import httpx
 from app.core.config import (
     MSG91_AUTH_KEY,
     MSG91_TEMPLATE_ID,
+    SMS4POWER_AUTHKEY,
+    SMS4POWER_BASE_URL,
+    SMS4POWER_ENTITY_ID,
+    SMS4POWER_OTP_TEMPLATE,
+    SMS4POWER_SENDER,
+    SMS4POWER_TEMPLATE_ID,
+    SMS4POWER_USER,
     SMS_PROVIDER,
     TWILIO_ACCOUNT_SID,
     TWILIO_AUTH_TOKEN,
@@ -31,6 +41,8 @@ from app.core.config import (
 from app.core.errors import DomainError
 
 logger = logging.getLogger("app.sms")
+# httpx logs every request URL at INFO; the sms4power URL carries the authkey
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 TIMEOUT_SECONDS = 8
 _transport = None  # tests inject an httpx.MockTransport
@@ -81,6 +93,42 @@ def _twilio(phone: str, code: str, purpose: str) -> None:
         raise _failed("twilio", r.status_code)
 
 
+# 100 = submitted with a tracking UID, 150 = submitted
+_SMS4POWER_OK = {"100", "150"}
+
+
+def _sms4power(phone: str, code: str) -> None:
+    params = {
+        "user": SMS4POWER_USER or "",  # the PDF says usr, but the gateway only accepts user
+        "authkey": SMS4POWER_AUTHKEY or "",
+        "sender": SMS4POWER_SENDER or "",
+        "mobile": _e164(phone)[-10:],
+        "text": SMS4POWER_OTP_TEMPLATE.replace("{#var#}", code),
+        "unicode": 0,
+        "rpt": 0,
+    }
+    if SMS4POWER_ENTITY_ID:
+        params["entityid"] = SMS4POWER_ENTITY_ID
+    if SMS4POWER_TEMPLATE_ID:
+        params["templateid"] = SMS4POWER_TEMPLATE_ID
+    try:
+        with _client() as c:
+            r = c.get(f"{SMS4POWER_BASE_URL.rstrip('/')}/api/pushsms", params=params)
+    except httpx.HTTPError as exc:
+        # never log the exception text: it can carry the URL with the authkey
+        raise _failed("sms4power", type(exc).__name__) from None
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    resp = body.get("RESPONSE") if isinstance(body, dict) else None
+    resp = resp if isinstance(resp, dict) else {}
+    result_code = str(resp.get("CODE", ""))
+    if r.status_code >= 400 or body.get("STATUS") != "OK" or result_code not in _SMS4POWER_OK:
+        raise _failed("sms4power", f"{r.status_code} code={result_code or '-'} info={resp.get('INFO', '-')}")
+    logger.info("sms sent provider=sms4power to=...%s uid=%s", phone[-4:], resp.get("UID", "-"))
+
+
 def send_otp(phone: str, code: str, purpose: str) -> None:
     """Deliver an OTP. Raises DomainError(502) if the gateway refuses or is unreachable."""
     provider = SMS_PROVIDER
@@ -90,5 +138,7 @@ def send_otp(phone: str, code: str, purpose: str) -> None:
         _msg91(phone, code)
     elif provider == "twilio":
         _twilio(phone, code, purpose)
+    elif provider == "sms4power":
+        _sms4power(phone, code)
     else:
         logger.warning("SMS_PROVIDER=%s: OTP for ...%s was not sent", provider, phone[-4:])
