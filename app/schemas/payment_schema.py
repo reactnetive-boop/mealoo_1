@@ -26,6 +26,8 @@ class PaymentResponse(BaseModel):
     refunded_at: Optional[datetime]
     refund_amount: Optional[Decimal]
     failure_reason: Optional[str]
+    refund_status: Optional[str] = None
+    gateway_environment: Optional[str] = None
     created_at: Optional[datetime]
     updated_at: Optional[datetime]
 

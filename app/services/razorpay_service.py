@@ -105,6 +105,7 @@ class RazorpayService:
         db.commit()
         return {
             "success": True,
+            "gateway": "razorpay",
             "payment_id": payment.payment_id,
             "razorpay_order_id": order["id"],
             "razorpay_key_id": RAZORPAY_KEY_ID,

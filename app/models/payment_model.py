@@ -69,13 +69,13 @@ class Payment(Base):
         default="INR"
     )
 
-    # 'wallet' | 'upi' | 'card' | 'netbanking' | 'cash'
+    # 'upi' | 'card' | 'netbanking' | 'online' (method not known yet) | 'internal_wallet' | 'wallet' | 'cash'
     method = Column(
         String(20),
         nullable=False
     )
 
-    # 'pending' | 'completed' | 'failed' | 'refunded'
+    # 'pending' | 'completed' | 'failed' | 'refunded' | 'partially_refunded'
     status = Column(
         String(20),
         nullable=False,
@@ -141,3 +141,14 @@ class Payment(Base):
         nullable=True,
         unique=True
     )
+
+    @property
+    def refund_status(self) -> str | None:
+        """Latest gateway refund: pending | completed | failed (None: no gateway refund)."""
+        refunds = (self.gateway_response or {}).get("refunds") or []
+        return refunds[-1]["status"] if refunds else None
+
+    @property
+    def gateway_environment(self) -> str | None:
+        """sandbox = test money, production = real money."""
+        return (self.gateway_response or {}).get("environment")

@@ -539,7 +539,7 @@ Refresh Tokens
 Device Session Management
 Integrations
 SMS/Email OTP delivery (currently OTP is returned in the API response for development)
-Payment gateway (currently wallet-based)
+Payment gateway (Cashfree wallet top-up)
 Provider push/in-app notifications
 Delivery System
 Live delivery tracking
@@ -565,7 +565,7 @@ JWT Authentication (all four roles)	Completed
 Order generation & provider billing schedulers	Completed
 SMS/Email OTP delivery integration	Pending (OTP currently returned in API response)
 Provider notification infrastructure	Pending
-Payment gateway integration	Pending (wallet-based payments live)
+Payment gateway integration	Cashfree wallet top-up and refunds
 
 See docs/api/ for the endpoint-level reference per role.
 Important Notes
@@ -595,6 +595,7 @@ All are optional unless marked; defaults keep local development working.
 | `SMS_PROVIDER=console\|msg91\|twilio` + `MSG91_*` / `TWILIO_*` | OTP delivery (console = logs only) |
 | `PUSH_PROVIDER=expo`, `EXPO_ACCESS_TOKEN` | Push notifications |
 | `ADMIN_2FA_REQUIRED` | Force TOTP for every admin |
+| `PAYMENT_GATEWAY=cashfree`, `CASHFREE_ENV`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_NOTIFY_URL` | Online wallet top-up through Cashfree. `CASHFREE_ENV=sandbox` is refused when `APP_ENV=production` |
 | `PAYMENT_GATEWAY=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online wallet top-up (off by default) |
 | `AUDIT_LOG_RETENTION_MONTHS` (0 = keep), OTP/notification retention vars | Nightly clean-up at 03:30 |
 | `COMPLAINT_SLA_HOURS` | Complaint overdue threshold |

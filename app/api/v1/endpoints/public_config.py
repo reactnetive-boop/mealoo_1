@@ -7,6 +7,7 @@ from app.core.config import (
     SUBSCRIPTION_MAX_START_DAYS_AHEAD,
     CUSTOM_PLAN_MIN_DAYS,
     CUSTOM_PLAN_MAX_DAYS,
+    PAYMENT_GATEWAY,
 )
 from app.domain.slots import cutoffs_public, windows_public, SLOTS
 
@@ -36,5 +37,6 @@ def public_config():
         "subscription_max_start_days_ahead": SUBSCRIPTION_MAX_START_DAYS_AHEAD,
         "custom_plan_min_days": CUSTOM_PLAN_MIN_DAYS,
         "custom_plan_max_days": CUSTOM_PLAN_MAX_DAYS,
-        "payment_mode": "internal_wallet",
+        # how wallet money is added: internal_wallet (no real payment), cashfree or razorpay
+        "payment_mode": "internal_wallet" if PAYMENT_GATEWAY == "none" else PAYMENT_GATEWAY,
     }

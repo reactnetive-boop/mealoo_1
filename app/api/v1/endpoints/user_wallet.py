@@ -1,7 +1,10 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Header
 
 from sqlalchemy.orm import Session
 
+from app.core.config import PAYMENT_GATEWAY
 from app.core.database import get_db
 from app.core.rate_limit import limit_by_ip
 from app.dependencies.auth_dependency import get_current_user
@@ -18,6 +21,7 @@ from app.schemas.payout_schema import (
     TopupOrderRequest,
     TopupVerifyRequest,
 )
+from app.services.cashfree_service import CashfreeService
 from app.services.razorpay_service import RazorpayService
 from app.services.payout_details_service import PayoutDetailsService
 from app.services.payout_service import PayoutService
@@ -74,7 +78,7 @@ def get_transaction_history(
     response_model=WalletRechargeResponse,
     summary="Add Money (internal wallet top-up)",
     description=(
-        "Internal wallet top-up for the current phase: no payment gateway is connected and no "
+        "Test top-up, refused (403) when a payment gateway is on, and by default in production: no "
         "UPI / card transaction takes place. Each top-up is recorded as a payment with method "
         "`internal_wallet` and a ledger credit. Limited per top-up and per day; send an "
         "`Idempotency-Key` header so a retried request is not credited twice."
@@ -138,21 +142,41 @@ def withdrawals(db: Session = Depends(get_db), current_user=Depends(get_current_
 
 
 
-# ── Online top-up (Razorpay; off unless PAYMENT_GATEWAY=razorpay) ──
+# ── Online top-up (PAYMENT_GATEWAY=cashfree or razorpay) ──
 
 @router.post(
     "/topup/order",
     summary="Start an Online Top-Up",
-    description="Creates a Razorpay order; open Razorpay Checkout with `razorpay_order_id` and `razorpay_key_id`.",
+    description=(
+        "`gateway` in the answer says which checkout to open. Cashfree: use `payment_session_id`, `order_id` and "
+        "`environment`, then call `/topup/{payment_id}/confirm`. Razorpay: use `razorpay_order_id` and "
+        "`razorpay_key_id`, then `/topup/verify`. 503 `GATEWAY_DISABLED` when no gateway is on."
+    ),
     dependencies=[Depends(limit_by_ip("wallet_gateway", 20, 3600))],
 )
 def topup_order(payload: TopupOrderRequest, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    if PAYMENT_GATEWAY == "cashfree":
+        return CashfreeService.create_order(db, current_user["user_id"], payload.amount, payload.method)
     return RazorpayService.create_order(db, current_user["user_id"], payload.amount)
 
 
 @router.post(
+    "/topup/{payment_id}/confirm",
+    summary="Check an Online Top-Up (Cashfree)",
+    description=(
+        "Call when checkout closes, whatever it reported. The server asks Cashfree and credits the wallet once if "
+        "it is paid. `status`: `completed`, `pending` (ask again in a few seconds), `failed`, or `cancelled` "
+        "(checkout was closed before paying)."
+    ),
+    dependencies=[Depends(limit_by_ip("wallet_gateway_confirm", 300, 3600))],
+)
+def topup_confirm(payment_id: UUID, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    return CashfreeService.confirm(db, current_user["user_id"], payment_id)
+
+
+@router.post(
     "/topup/verify",
-    summary="Finish an Online Top-Up",
+    summary="Finish an Online Top-Up (Razorpay)",
     description="Send what Razorpay Checkout returned. The wallet is credited once, even if the webhook also arrives.",
 )
 def topup_verify(payload: TopupVerifyRequest, db: Session = Depends(get_db), current_user=Depends(get_current_user)):

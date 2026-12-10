@@ -1,14 +1,11 @@
 """
 Customer wallet.
 
-Current phase: no payment gateway. Customers top up through the internal
-wallet top-up below, which is recorded as a Payment row (method
-'internal_wallet', no gateway, no transaction id) plus a ledger credit.
-Nothing pretends a UPI / card transaction happened.
+Real money comes in through the payment gateway (cashfree_service): a 'pending'
+Payment first, and `credit_payment()` only once the gateway says it is paid.
 
-Future gateway: initiate a 'pending' Payment, and only on a *verified*
-gateway webhook call `credit_payment()` with that payment. It applies the
-same ledger credit, so balances, history and admin refunds work unchanged.
+`recharge` is the test top-up without a payment (method 'internal_wallet', no
+gateway). It is refused whenever a gateway is on, and by default in production.
 """
 
 

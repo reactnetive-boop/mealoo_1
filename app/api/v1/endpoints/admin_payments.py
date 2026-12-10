@@ -21,7 +21,7 @@ router = APIRouter()
     description=(
         "**Fetch a paginated list of all payments across the platform.**\n\n"
         "Filter by `status` (`pending`, `completed`, `failed`, `refunded`) and/or "
-        "`method` (`wallet`, `upi`, `card`, `netbanking`, `cash`).\n\n"
+        "`method` (`upi`, `card`, `netbanking`, `online`, `internal_wallet`, `wallet`, `cash`).\n\n"
         "**When to call:** On the admin payments / financial reconciliation screen."
     )
 )
@@ -53,13 +53,27 @@ def get_payment(
     return AdminPaymentService.get_payment(db, payment_id)
 
 
+@router.post(
+    "/{payment_id}/sync",
+    response_model=PaymentResponse,
+    summary="Check a Payment with Cashfree",
+    description=(
+        "Asks Cashfree for the current state of this payment and its refunds and updates it; a paid top-up that "
+        "was never credited is credited (once). Also happens automatically every 10 minutes. **super_admin**."
+    ),
+)
+def sync_payment(payment_id: UUID, db: Session = Depends(get_db), current=Depends(require_super_admin)):
+    return AdminPaymentService.sync_payment(db, payment_id)
+
+
 @router.put(
     "/{payment_id}/refund",
-    summary="Reverse a Wallet Top-up",
+    summary="Refund a Wallet Top-up",
     description=(
-        "There is no payment gateway in this phase, so no money can be sent back to a bank or card. This "
-        "reverses an internal wallet top-up: the amount (default: everything not yet reversed) is debited from "
-        "the customer's wallet, which must still hold it. `reason` is required; audited. **super_admin**."
+        "The amount (default: everything not yet refunded) is debited from the customer's wallet, which must still "
+        "hold it. A Cashfree payment is also returned to the bank / UPI / card it was paid from; `refund_status` is "
+        "`pending` until Cashfree has done it, and a refused refund goes back into the wallet. An internal top-up is "
+        "only reversed. `reason` is required; audited. **super_admin**."
     )
 )
 def refund_payment(

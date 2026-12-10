@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,8 @@ class CustomerWithdrawalRequest(BaseModel):
 class TopupOrderRequest(BaseModel):
     # no upper limit (2026-10-26); max_digits only keeps it inside the wallet's NUMERIC(10, 2)
     amount: Decimal = Field(..., ge=1, max_digits=10, decimal_places=2)
+    # what the customer picked; checkout then offers only that (Cashfree)
+    method: Optional[Literal["upi", "card", "netbanking"]] = None
 
 
 class TopupVerifyRequest(BaseModel):

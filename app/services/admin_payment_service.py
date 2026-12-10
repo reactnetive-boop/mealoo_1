@@ -1,8 +1,9 @@
 """
-Payments are internal in this phase: the only payment rows are wallet
-top-ups (method 'internal_wallet', no gateway). A "refund" therefore cannot
-send money anywhere; what an admin can do is reverse a top-up that should not
-have happened, which takes the amount back out of the wallet.
+Payment rows are wallet top-ups. Refunding one takes the amount back out of the
+customer's wallet, which must still hold it:
+  * paid through Cashfree: the money is also returned to the customer's bank /
+    UPI / card (cashfree_service.refund);
+  * internal top-up (no gateway): nothing is sent anywhere, it is only reversed.
 """
 
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.core.errors import DomainError
 from app.domain import ledger, notify
 from app.domain.pricing import money, ZERO
 from app.repositories.payment_repository import PaymentRepository
+from app.services.cashfree_service import CashfreeService
 
 
 class AdminPaymentService:
@@ -30,12 +32,22 @@ class AdminPaymentService:
         return payment
 
     @staticmethod
+    def sync_payment(db: Session, payment_id):
+        payment = AdminPaymentService.get_payment(db, payment_id)
+        if payment.gateway != "cashfree":
+            raise DomainError("Only Cashfree payments can be checked with Cashfree")
+        CashfreeService.sync_payment(db, payment, "admin")
+        return payment
+
+    @staticmethod
     def reverse_topup(db: Session, payment_id, payload, admin_id: str, ip: str | None = None):
         payment = PaymentRepository.get_by_id(db, payment_id)
         if not payment:
             raise DomainError("Payment not found", 404)
+        if payment.purpose == "wallet_topup" and payment.gateway == "cashfree":
+            return CashfreeService.refund(db, payment.payment_id, payload.amount, payload.reason, admin_id, ip)
         if payment.purpose != "wallet_topup" or payment.gateway is not None:
-            raise DomainError("Only internal wallet top-ups can be reversed in this phase")
+            raise DomainError("Only Cashfree payments and internal wallet top-ups can be refunded here")
         if payment.status not in ("completed", "partially_refunded"):
             raise DomainError(f"This payment is '{payment.status}' and cannot be reversed")
 

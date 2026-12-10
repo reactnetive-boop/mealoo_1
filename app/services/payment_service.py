@@ -8,11 +8,7 @@ class PaymentService:
     """
     Read access to the customer's payment records.
 
-    There is deliberately no initiate / confirm flow here: no payment gateway
-    is integrated in this phase and the old mock confirm endpoint (which
-    credited wallets on a made-up transaction id) has been removed. See
-    wallet_service.credit_payment for the hook a verified gateway webhook
-    will use.
+    Paying is under /user/wallet/topup (cashfree_service, razorpay_service).
     """
 
     @staticmethod

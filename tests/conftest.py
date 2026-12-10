@@ -36,6 +36,8 @@ os.environ.update({
     "JWT_ALGORITHM": "HS256",
     "OTP_ECHO_IN_RESPONSE": "true",
     "WALLET_SELF_TOPUP_ENABLED": "true",
+    "SMS_PROVIDER": "console",  # never the real SMS account from the developer's .env
+    "PAYMENT_GATEWAY": "none",  # not the developer's .env; gateway tests switch it on
     "ENABLE_API_DOCS": "false",
     "UPLOAD_DIR": str(ROOT / "tests" / ".uploads"),
     "LOG_LEVEL": "WARNING",

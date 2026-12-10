@@ -153,21 +153,27 @@ VERIFICATION_CODE_SECRET = os.getenv("VERIFICATION_CODE_SECRET") or None
 # (master.pricing_components), read when a delivery completes. The former
 # DELIVERY_BOY_FEE_PER_DELIVERY variable is no longer read anywhere.
 
-# ── Internal wallet top-up (no payment gateway in this phase) ─
+# ── Wallet top-up ────────────────────────────────────────
 # There is no per top-up or daily cap on wallet money (removed 2026-10-26); the
 # WALLET_TOPUP_MAX_AMOUNT / WALLET_TOPUP_DAILY_LIMIT variables are no longer read.
-# Self top-up adds wallet money WITHOUT any real payment (there is no gateway
-# yet). It exists for development / staging testing only, so production
+# Self top-up adds wallet money WITHOUT any real payment. It exists for development / staging testing only, so production
 # keeps it off unless explicitly enabled; there, wallet money is added by an
 # admin credit that records where the money came from.
-WALLET_SELF_TOPUP_ENABLED = _bool("WALLET_SELF_TOPUP_ENABLED", not IS_PRODUCTION)
+# With a payment gateway it is always off: nobody gets money without paying.
+PAYMENT_GATEWAY = (os.getenv("PAYMENT_GATEWAY") or "none").strip().lower()
+WALLET_SELF_TOPUP_ENABLED = _bool("WALLET_SELF_TOPUP_ENABLED", not IS_PRODUCTION) and PAYMENT_GATEWAY == "none"
 
 # Customers may not cancel their own plans or one-time orders (business rule);
 # admins still can. Read per request (app.core.config.CUSTOMER_CANCELLATION_ENABLED).
 CUSTOMER_CANCELLATION_ENABLED = _bool("CUSTOMER_CANCELLATION_ENABLED", False)
 
-# Payment gateway for wallet top-ups: "none" (internal top-up only) or "razorpay"
-PAYMENT_GATEWAY = (os.getenv("PAYMENT_GATEWAY") or "none").strip().lower()
+# PAYMENT_GATEWAY (above): "none" (self top-up only), "cashfree" or "razorpay"
+CASHFREE_ENV = (os.getenv("CASHFREE_ENV") or "sandbox").strip().lower()  # sandbox | production
+CASHFREE_APP_ID = (os.getenv("CASHFREE_APP_ID") or "").strip() or None
+CASHFREE_SECRET_KEY = (os.getenv("CASHFREE_SECRET_KEY") or "").strip() or None  # also signs the webhooks
+CASHFREE_API_VERSION = (os.getenv("CASHFREE_API_VERSION") or "2023-08-01").strip()
+# https://<api domain>/api/v1/payments/cashfree/webhook
+CASHFREE_NOTIFY_URL = (os.getenv("CASHFREE_NOTIFY_URL") or "").strip() or None
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID") or None
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET") or None
 RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET") or None
@@ -258,8 +264,18 @@ def validate_settings() -> None:
     elif SMS_PROVIDER == "twilio" and not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM):
         problems.append("SMS_PROVIDER=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM")
 
-    if PAYMENT_GATEWAY not in ("none", "razorpay"):
-        problems.append("PAYMENT_GATEWAY must be none or razorpay")
+    if PAYMENT_GATEWAY not in ("none", "cashfree", "razorpay"):
+        problems.append("PAYMENT_GATEWAY must be none, cashfree or razorpay")
+    elif PAYMENT_GATEWAY == "cashfree":
+        if not (CASHFREE_APP_ID and CASHFREE_SECRET_KEY):
+            problems.append("PAYMENT_GATEWAY=cashfree needs CASHFREE_APP_ID and CASHFREE_SECRET_KEY")
+        if CASHFREE_ENV not in ("sandbox", "production"):
+            problems.append("CASHFREE_ENV must be sandbox or production")
+        elif IS_PRODUCTION and CASHFREE_ENV == "sandbox":
+            problems.append("CASHFREE_ENV=sandbox takes test cards, so wallets would fill without real money; "
+                            "use CASHFREE_ENV=production with live keys when APP_ENV=production")
+        if CASHFREE_NOTIFY_URL and (not CASHFREE_NOTIFY_URL.startswith("https://") or "<" in CASHFREE_NOTIFY_URL):
+            problems.append("CASHFREE_NOTIFY_URL must be a full https:// address")
     elif PAYMENT_GATEWAY == "razorpay" and not (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET):
         problems.append("PAYMENT_GATEWAY=razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")
 

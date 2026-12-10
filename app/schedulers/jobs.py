@@ -30,6 +30,8 @@ keys.
                           expires emergency requests whose date passed
                           undecided, and re-sends unsent holiday notices from
                           the notice log (never repeats money movements)
+  payment_sync            every 10 min: asks Cashfree about unfinished top-ups
+                          and refunds, in case the app and the webhook did not
 """
 
 import logging
@@ -50,6 +52,7 @@ from app.domain.verification import pickup_code_row
 from app.models.extra_order_model import ExtraOrder
 from app.models.order_model import Order
 from app.models.subscription_model import Subscription
+from app.services import cashfree_service
 
 logger = logging.getLogger("app.jobs")
 
@@ -61,6 +64,7 @@ LOCK_STALE = 7_304
 LOCK_PICKUP_CODES = 7_305
 LOCK_MAINTENANCE = 7_306
 LOCK_HOLIDAY_RETRY = 7_307
+LOCK_PAYMENT_SYNC = 7_308
 
 
 def _locked(db: Session, key: int) -> bool:
@@ -369,6 +373,29 @@ def holiday_retry_job() -> None:
     except Exception:
         db.rollback()
         logger.exception("[holiday_retry] failed")
+    finally:
+        db.rollback()
+        db.close()
+
+
+# ── Online payments ───────────────────────────────────────────
+
+def payment_sync_job() -> None:
+    db = SessionLocal()
+    try:
+        if not _locked(db, LOCK_PAYMENT_SYNC):
+            logger.info("[payment_sync] another instance is running it; skipped")
+            return
+        # each payment commits on its own, so the advisory lock is held on a separate session
+        work = SessionLocal()
+        try:
+            result = cashfree_service.sync_open(work)
+        finally:
+            work.close()
+        if result["checked"]:
+            logger.info("[payment_sync] done %s", result)
+    except Exception:
+        logger.exception("[payment_sync] failed")
     finally:
         db.rollback()
         db.close()

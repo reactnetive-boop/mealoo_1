@@ -15,7 +15,7 @@ router = APIRouter()
     "",
     response_model=PaymentListResponse,
     summary="List My Payments",
-    description="Wallet top-ups (internal wallet in this phase; no payment gateway).",
+    description="Wallet top-ups, including unfinished and failed online payments.",
 )
 def list_my_payments(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     return PaymentService.list_my_payments(db, current_user["user_id"])
