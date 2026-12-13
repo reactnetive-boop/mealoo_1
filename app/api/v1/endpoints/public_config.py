@@ -8,6 +8,7 @@ from app.core.config import (
     CUSTOM_PLAN_MIN_DAYS,
     CUSTOM_PLAN_MAX_DAYS,
     PAYMENT_GATEWAY,
+    CASHFREE_ENV,
 )
 from app.domain.slots import cutoffs_public, windows_public, SLOTS
 
@@ -39,4 +40,6 @@ def public_config():
         "custom_plan_max_days": CUSTOM_PLAN_MAX_DAYS,
         # how wallet money is added: internal_wallet (no real payment), cashfree or razorpay
         "payment_mode": "internal_wallet" if PAYMENT_GATEWAY == "none" else PAYMENT_GATEWAY,
+        # Cashfree's sandbox or production (test banks are offered only in sandbox); never any key
+        "payment_environment": CASHFREE_ENV if PAYMENT_GATEWAY == "cashfree" else None,
     }

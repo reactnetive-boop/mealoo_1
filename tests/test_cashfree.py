@@ -120,6 +120,18 @@ def test_order_is_sent_as_the_customer_picked_it(client, db, gateway):
     assert client.post(f"{W}/topup/order", headers=hdr, json={"amount": "10", "method": "cash"}).status_code == 422
 
 
+def test_public_config_says_sandbox_or_production_and_never_a_key(client, monkeypatch):
+    from app.api.v1.endpoints import public_config
+    monkeypatch.setattr(public_config, "PAYMENT_GATEWAY", "cashfree")
+    monkeypatch.setattr(public_config, "CASHFREE_ENV", "sandbox")
+    monkeypatch.setattr(config, "CASHFREE_SECRET_KEY", SECRET)
+    body = client.get("/api/v1/public/config").json()
+    assert body["payment_environment"] == "sandbox"
+    assert SECRET not in json.dumps(body)
+    monkeypatch.setattr(public_config, "PAYMENT_GATEWAY", "none")
+    assert client.get("/api/v1/public/config").json()["payment_environment"] is None
+
+
 def test_app_webhook_and_job_credit_once(client, db, gateway):
     user, hdr, order = _paid(client, db, gateway)
     assert _hook(client, order["order_id"]).status_code == 200
