@@ -171,7 +171,9 @@ CUSTOMER_CANCELLATION_ENABLED = _bool("CUSTOMER_CANCELLATION_ENABLED", False)
 CASHFREE_ENV = (os.getenv("CASHFREE_ENV") or "sandbox").strip().lower()  # sandbox | production
 CASHFREE_APP_ID = (os.getenv("CASHFREE_APP_ID") or "").strip() or None
 CASHFREE_SECRET_KEY = (os.getenv("CASHFREE_SECRET_KEY") or "").strip() or None  # also signs the webhooks
-CASHFREE_API_VERSION = (os.getenv("CASHFREE_API_VERSION") or "2023-08-01").strip()
+# Orders API version (x-api-version). 2026-01-01 checked in sandbox on 2026-12-12: create order, get order
+# and get payments answer with every field this backend reads.
+CASHFREE_API_VERSION = (os.getenv("CASHFREE_API_VERSION") or "2026-01-01").strip()
 # https://<api domain>/api/v1/payments/cashfree/webhook
 CASHFREE_NOTIFY_URL = (os.getenv("CASHFREE_NOTIFY_URL") or "").strip() or None
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID") or None
