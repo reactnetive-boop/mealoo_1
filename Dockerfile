@@ -14,6 +14,7 @@ RUN pip install -r requirements.txt
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini .
+COPY seeds ./seeds
 COPY docker/entrypoint.sh /entrypoint.sh
 
 # Unprivileged runtime user; uploads live on a mounted volume

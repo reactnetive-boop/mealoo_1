@@ -11,7 +11,12 @@ __pycache__/
 uploads/
 tests/
 scripts/
-seeds/
+# Only the reference-data seeders ship; demo seeders carry known test passwords
+seeds/*
+!seeds/menu_categories_seeder.py
+!seeds/subscription_plans_seeder.py
+!seeds/serviceable_pincodes_seeder.py
+!seeds/admin_users_seeder.py
 docs/
 .claude/
 .pytest_cache/
